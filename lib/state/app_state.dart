@@ -22,8 +22,45 @@ class AppState extends ChangeNotifier {
   bool guest = false;
   int tab = 0;
 
-  String userName = 'Sara M.';
-  String bio = 'Sidi Abdellah based. Giving good clothes a second life. Cash on handover only 💛';
+  UserProfile user = const UserProfile(
+  id: 'me',
+  name: 'Sara M.',
+  username: '@sara.m',
+  bio: 'Secondhand fashion lover in Algiers ✨',
+  wilaya: '16 - Alger (Sidi Abdellah)',
+);
+
+// Read-only shims so existing code (comments, sell screen) keeps working.
+String get userName => user.name;
+String get bio => user.bio;
+
+void updateProfile({
+  String? name,
+  String? username,
+  String? bio,
+  String? wilaya,
+  String? phone,
+  String? avatarPath,
+  bool removeAvatar = false,
+}) {
+  user = user.copyWith(
+    name: name,
+    username: username,
+    bio: bio,
+    wilaya: wilaya,
+    phone: phone,
+    avatarPath: avatarPath,
+    removeAvatar: removeAvatar,
+  );
+  // Keep every listing owned by the user in sync (cards, detail, chat banner).
+  for (final i in items) {
+    if (i.mine) {
+      i.seller = user.name;
+      i.sellerAvatar = user.avatarPath;
+    }
+  }
+  notifyListeners();
+}
   int followers = 214;
   int following = 98;
 

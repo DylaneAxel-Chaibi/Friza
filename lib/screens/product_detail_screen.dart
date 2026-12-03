@@ -50,7 +50,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
             child: Row(children: [
               IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context)),
-              Avatar(name: item.seller, radius: 18),
+              Avatar(name: item.seller, path: item.sellerAvatar, radius: 18),
               const SizedBox(width: 10),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(item.seller, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),

@@ -44,7 +44,9 @@ class Item {
   int comments;
   String posted;
   bool mine;
-  bool sold;
+  bool sold; 
+  String commune;
+  String? sellerAvatar;
 
   Item({
     required this.id,
@@ -67,8 +69,11 @@ class Item {
     this.posted = 'Just now',
     this.mine = false,
     this.sold = false,
+    this.commune = '',
+    this.sellerAvatar,
   });
 
+  String get locationLabel => commune.isEmpty ? location : '$location ($commune)';
   IconData get icon => categoryIcon(category);
 }
 
@@ -88,6 +93,8 @@ class Conversation {
   int unread;
   Conversation({required this.id, required this.other, required this.item, required this.messages, this.unread = 0});
   ChatMessage get last => messages.last;
+  String get otherName => item.mine ? other : item.seller;
+  String? get otherAvatar => item.mine ? null : item.sellerAvatar;
 }
 
 class AppNotification {
@@ -117,4 +124,43 @@ class Comment {
   final String author;
   final String text;
   const Comment(this.author, this.text);
+}
+
+class UserProfile {
+  final String id;
+  final String name;
+  final String username; // stored with leading "@"
+  final String bio;
+  final String wilaya;   // e.g. "16 - Alger (Sidi Abdellah)"
+  final String phone;    // optional, only for hand-off coordination
+  final String? avatarPath; // local file path from image_picker
+
+  const UserProfile({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.bio,
+    required this.wilaya,
+    this.phone = '',
+    this.avatarPath,
+  });
+
+  UserProfile copyWith({
+    String? name,
+    String? username,
+    String? bio,
+    String? wilaya,
+    String? phone,
+    String? avatarPath,
+    bool removeAvatar = false,
+  }) =>
+      UserProfile(
+        id: id,
+        name: name ?? this.name,
+        username: username ?? this.username,
+        bio: bio ?? this.bio,
+        wilaya: wilaya ?? this.wilaya,
+        phone: phone ?? this.phone,
+        avatarPath: removeAvatar ? null : (avatarPath ?? this.avatarPath),
+      );
 }

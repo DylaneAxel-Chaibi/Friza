@@ -48,9 +48,9 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(children: [
-          Avatar(name: c.other, radius: 16),
+          Avatar(name: c.otherName, path: c.otherAvatar, radius: 16),
           const SizedBox(width: 10),
-          Text(c.other),
+          Text(c.otherName),
         ]),
       ),
       body: Column(children: [

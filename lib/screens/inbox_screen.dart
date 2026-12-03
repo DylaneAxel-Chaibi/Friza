@@ -77,8 +77,8 @@ class _InboxScreenState extends State<InboxScreen> {
         final last = c.messages.isEmpty ? 'Say hello 👋' : c.last.text;
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          leading: Avatar(name: c.other, radius: 24),
-          title: Text(c.other, style: TextStyle(fontWeight: c.unread > 0 ? FontWeight.w800 : FontWeight.w600)),
+          leading: Avatar(name: c.otherName, path: c.otherAvatar, radius: 24),
+          title: Text(c.otherName, style: TextStyle(fontWeight: c.unread > 0 ? FontWeight.w800 : FontWeight.w600)),
           subtitle: Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.unread > 0 ? C.text : C.muted)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             if (c.unread > 0) ...[

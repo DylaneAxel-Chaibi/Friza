@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../screens/product_detail_screen.dart';
 import '../theme.dart';
+import 'product_image.dart';
 
 void toast(BuildContext c, String m) {
   final sm = ScaffoldMessenger.of(c);
@@ -36,16 +37,23 @@ class FrizaLogo extends StatelessWidget {
 class Avatar extends StatelessWidget {
   final String name;
   final double radius;
-  const Avatar({super.key, required this.name, this.radius = 18});
+  final String? path;
+  const Avatar({super.key, required this.name, this.radius = 18, this.path});
 
   static const _palette = [Color(0xFFE53945), Color(0xFF3E9B5B), Color(0xFFE0A030), Color(0xFF5B7FD6), Color(0xFF9C5BD6)];
 
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-        radius: radius,
-        backgroundColor: _palette[name.codeUnitAt(0) % _palette.length],
-        child: Text(name[0].toUpperCase(), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: radius * 0.9)),
-      );
+  Widget build(BuildContext context) {
+    if (path != null && path!.isNotEmpty) {
+      return ClipOval(child: SizedBox(width: radius * 2, height: radius * 2, child: ProductImageWidget(path: path!)));
+    }
+    final n = name.trim().isEmpty ? '?' : name.trim();
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: _palette[n.codeUnitAt(0) % _palette.length],
+      child: Text(n[0].toUpperCase(), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: radius * 0.9)),
+    );
+  }
 }
 
 /// Network image with a colored placeholder + clothing icon fallback (never crashes offline).
