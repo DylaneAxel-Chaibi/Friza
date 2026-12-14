@@ -11,6 +11,9 @@ import '../l10n/app_l10n.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
 
+String discussionThreadId(String listingId, String sellerId, String buyerId) =>
+    '${listingId}_${sellerId}_$buyerId';
+
 class AuthResult {
   final String? error; // real auth failure (wrong password, weak password...)
   final bool offline; // backend unreachable -> caller falls back to local mode
@@ -847,10 +850,9 @@ class BackendService {
     if (!isReady || me == null) throw const AuthException('Please sign in to complete this purchase.');
     final item = o.item;
     final client = Supabase.instance.client;
-    final participants = [me, item.sellerId ?? '']..sort();
-    final threadId = '${item.id}_$participants';
-    await client.from('orders').insert({
-        'id': o.id,
+    final sellerId = item.sellerId ?? '';
+    final threadId = discussionThreadId(item.id, sellerId, me);
+    await client.from('orders').upsert({
         'listing_id': item.id,
         'listing_title': item.title,
         'listing_photo': item.photos.isNotEmpty ? item.photos.first : '',
@@ -860,8 +862,8 @@ class BackendService {
         'seller_id': item.sellerId,
         'seller_name': item.seller,
         'wilaya': item.locationLabel,
-        'status': o.status,
-      }).select().single();
+        'status': 'awaiting_handover',
+      }, onConflict: 'listing_id,buyer_id').select().single();
     await client.from('messages').insert({
       'thread_id': threadId,
       'listing_id': item.id,
@@ -873,12 +875,6 @@ class BackendService {
       'content': 'Purchase confirmed: ${item.title}',
       'message_type': 'purchase',
     }).select().single();
-    await client.from('listings').update({
-      'sold': true,
-      'status': 'sold',
-      'buyer_id': me,
-    }).eq('id', item.id);
-    await _deleteListingMessages(client, item.id);
   }
 
   Future<List<Map<String, dynamic>>?> fetchOrders() async {
@@ -1082,6 +1078,7 @@ class BackendService {
   Future<bool> sendMessage({
     String? listingId,
     String? listingTitle,
+    String? listingSellerId,
     required String receiverId,
     required String senderName,
     required String receiverName,
@@ -1094,9 +1091,12 @@ class BackendService {
     }
     if (receiverId.isEmpty) throw ArgumentError('A recipient is required.');
     final senderId = currentUser.id;
-    final participants = [senderId, receiverId]..sort();
-    final threadId = '${listingId ?? 'direct'}_$participants';
-    await Supabase.instance.client.from('messages').insert({
+    final listing = listingId == null || listingSellerId != null ? null : await clientListing(listingId);
+    final sellerId = listingSellerId ?? listing?['seller_id']?.toString() ??
+        (senderId == _c!.auth.currentUser?.id ? receiverId : senderId);
+    final buyerId = senderId == sellerId ? receiverId : senderId;
+    final threadId = discussionThreadId(listingId ?? 'direct', sellerId, buyerId);
+    await _c!.from('messages').insert({
         'thread_id': threadId,
         'listing_id': listingId,
         'listing_title': listingTitle,
@@ -1120,10 +1120,12 @@ class BackendService {
     required String senderName,
     required String receiverName,
     required int offerPrice,
+    required String sellerId,
   }) async {
     await sendMessage(
       listingId: listingId,
       listingTitle: listingTitle,
+      listingSellerId: sellerId,
       receiverId: receiverId,
       senderName: senderName,
       receiverName: receiverName,
@@ -1138,9 +1140,37 @@ class BackendService {
     required String listingId,
     required String status,
     required String actorName,
+    required Item item,
+    required int offerPrice,
   }) async {
     final actor = currentActorName(fallback: actorName);
     await Supabase.instance.client.from('messages').update({'offer_status': status}).eq('id', messageId);
+    if (status == 'accepted') {
+      final client = Supabase.instance.client;
+      final existing = await client.from('orders').select('id').eq('listing_id', listingId).eq('buyer_id', buyerId).limit(1);
+      final order = <String, dynamic>{
+        'listing_id': listingId,
+        'listing_title': item.title,
+        'listing_photo': item.photos.isNotEmpty ? item.photos.first : '',
+        'price': offerPrice,
+        'buyer_id': buyerId,
+        'seller_id': item.sellerId,
+        'seller_name': item.seller,
+        'wilaya': item.locationLabel,
+        'status': 'awaiting_handover',
+      };
+      if (existing.isEmpty) {
+        await client.from('orders').insert(order);
+      } else {
+        await client.from('orders').update(order).eq('id', existing.first['id']);
+      }
+      final threadId = discussionThreadId(listingId, item.sellerId ?? '', buyerId);
+      await client.from('messages').insert({
+        'thread_id': threadId, 'listing_id': listingId, 'listing_title': item.title,
+        'sender_id': item.sellerId, 'sender_name': actor, 'receiver_id': buyerId,
+        'content': 'Your offer of $offerPrice DZD was accepted.', 'message_type': 'system',
+      });
+    }
     await sendNotification(
       targetUserId: buyerId,
       type: 'offer_$status',
@@ -1148,8 +1178,17 @@ class BackendService {
       body: status == 'accepted'
           ? '$actor a accepté votre offre pour l’annonce « $listingId ».'
           : '$actor a refusé votre offre pour l’annonce « $listingId ».',
-      referenceId: listingId,
+      referenceId: status == 'accepted'
+          ? discussionThreadId(listingId, item.sellerId ?? '', buyerId)
+          : listingId,
     );
+  }
+
+  Future<Map<String, dynamic>?> clientListing(String id) async {
+    try {
+      final row = await _c!.from('listings').select('seller_id').eq('id', id).maybeSingle();
+      return row == null ? null : Map<String, dynamic>.from(row);
+    } catch (_) { return null; }
   }
 
   Future<void> notifyFollowersNewListing(Item item, {String? actorName}) async {

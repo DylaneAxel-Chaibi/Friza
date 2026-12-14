@@ -324,14 +324,11 @@ class ListingsCubit extends Cubit<ListingsState> {
     for (final r in rows) {
       final listingId = '${r['listing_id'] ?? ''}';
       if (listingId.isNotEmpty && unavailableListingIds.contains(listingId)) continue;
-      var tid = '${r['thread_id'] ?? ''}'.trim();
-      if (tid.isEmpty) {
-        final listingId = '${r['listing_id'] ?? ''}';
-        final sId = '${r['sender_id'] ?? ''}';
-        final rId = '${r['receiver_id'] ?? ''}';
-        final pair = [sId, rId]..sort();
-        tid = '${listingId}_${pair[0]}_${pair[1]}';
-      }
+      final sId = '${r['sender_id'] ?? ''}';
+      final rId = '${r['receiver_id'] ?? ''}';
+      final sellerId = byId[listingId]?.sellerId ?? '';
+      final buyerId = sId == sellerId ? rId : sId;
+      final tid = discussionThreadId(listingId, sellerId, buyerId);
       grouped.putIfAbsent(tid, () => []).add(r);
     }
 
@@ -956,12 +953,11 @@ class ListingsCubit extends Cubit<ListingsState> {
   Conversation openConversation(Item item) {
     final buyerId = _auth.sellerId;
     final sellerId = item.sellerId ?? '';
-    final participants = [buyerId, sellerId]..sort();
-    final threadId = '${item.id}_$participants';
+    final otherId = item.mine ? null : sellerId;
+    final buyer = item.mine ? '' : buyerId;
+    final threadId = discussionThreadId(item.id, sellerId, buyer);
     for (final c in state.conversations) {
-      if (c.id == threadId ||
-          (c.item.id == item.id &&
-              (c.otherId == sellerId || c.other == item.seller))) {
+      if (c.id == threadId) {
         return c;
       }
     }
@@ -969,7 +965,7 @@ class ListingsCubit extends Cubit<ListingsState> {
     final c = Conversation(
       id: threadId,
       other: other,
-      otherId: sellerId.isEmpty ? null : sellerId,
+      otherId: otherId,
       item: item,
       messages: [],
     );
@@ -1036,6 +1032,7 @@ class ListingsCubit extends Cubit<ListingsState> {
         await _be.sendMessage(
           listingId: c.item.id,
           listingTitle: c.item.title,
+          listingSellerId: c.item.sellerId,
           receiverId: receiverId,
           senderName: actor,
           receiverName: c.otherName,
@@ -1049,6 +1046,7 @@ class ListingsCubit extends Cubit<ListingsState> {
           senderName: actor,
           receiverName: c.otherName,
           offerPrice: offer,
+          sellerId: c.item.sellerId ?? '',
         );
       }
       unawaited(_be.sendNotification(
@@ -1083,7 +1081,20 @@ class ListingsCubit extends Cubit<ListingsState> {
       listingId: c.item.id,
       status: status,
       actorName: _actorName(),
+      item: c.item,
+      offerPrice: message.offer!,
     );
+    if (status == 'accepted') {
+      c.item.price = message.offer!;
+      final order = Order(
+        item: c.item, date: DateTime.now(), status: 'awaiting_handover',
+        buyerId: buyerId, sellerId: c.item.sellerId, buyerName: '',
+      );
+      state.orders.removeWhere((o) => o.item.id == c.item.id && o.buyerId == buyerId);
+      state.orders.insert(0, order);
+      await _db.addOrder(order);
+    }
+    await refreshOrders();
     await refreshMessages();
   }
 
@@ -1115,25 +1126,8 @@ class ListingsCubit extends Cubit<ListingsState> {
       sellerId: item.sellerId,
       buyerName: buyerName,
     );
-    final previousSold = item.sold;
-    final previousStatus = item.status;
-    final previousBuyerId = item.buyerId;
-    item.sold = true;
-    item.status = 'sold';
-    item.buyerId = buyerId;
-    await _db.saveItem(item);
-    touch();
-    try {
-      await _be.createOrder(order, buyerName: buyerName);
-      await _purgeListingConversations(item.id);
-    } catch (_) {
-      item.sold = previousSold;
-      item.status = previousStatus;
-      item.buyerId = previousBuyerId;
-      await _db.saveItem(item);
-      touch();
-      rethrow;
-    }
+    await _be.createOrder(order, buyerName: buyerName);
+    order.status = 'awaiting_handover';
     state.orders.insert(0, order);
     await _db.addOrder(order);
     touch();
@@ -1159,7 +1153,6 @@ class ListingsCubit extends Cubit<ListingsState> {
       threadId: conversation.id,
       actorName: _actorName(),
     );
-    await _purgeListingConversations(order.item.id);
     order.status = 'bought';
     order.item.sold = true;
     order.item.status = 'sold';

@@ -138,7 +138,6 @@ class _InboxScreenState extends State<InboxScreen> {
         n.type == 'new_listing' ||
         n.type == 'offer' ||
         n.type == 'cash_handover' ||
-        n.type == 'offer_accepted' ||
         n.type == 'offer_declined') {
       var item = s.items.where((candidate) => candidate.id == ref).firstOrNull;
       if (item == null) {
@@ -152,7 +151,7 @@ class _InboxScreenState extends State<InboxScreen> {
           MaterialPageRoute(builder: (_) => ProductDetailScreen(item: item!)),
         );
       }
-    } else if (n.type == 'message') {
+    } else if (n.type == 'message' || n.type == 'offer_accepted') {
       var conversation = s.conversations.where((c) => c.id == ref).firstOrNull;
       if (conversation == null) {
         await s.refreshMessages();

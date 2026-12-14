@@ -121,10 +121,12 @@ class _ChatScreenState extends State<ChatScreen> {
       order.status.toLowerCase() == 'bought' ||
       order.status.toLowerCase() == 'completed';
 
-  Order? _threadOrder(List<Order> orders, String listingId, String userId, {required bool seller}) {
+  Order? _threadOrder(List<Order> orders, String listingId, String userId, String otherId, {required bool seller}) {
     for (final order in orders) {
       if (order.item.id != listingId) continue;
-      if (seller ? order.sellerId == userId : order.buyerId == userId) {
+      if (seller
+          ? order.sellerId == userId && order.buyerId == otherId
+          : order.buyerId == userId && order.sellerId == otherId) {
         return order;
       }
     }
@@ -245,8 +247,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final c = widget.conv;
     final item = c.item;
     final userId = BackendService.instance.user?.id ?? '';
-    final isSeller = userId.isNotEmpty && userId == item.sellerId;
-    final order = _threadOrder(s.orders, item.id, userId, seller: isSeller);
+    final isSeller = userId == item.sellerId;
+    final order = _threadOrder(s.orders, item.id, userId, c.otherId ?? '', seller: isSeller);
+    final canOffer = !isSeller && item.status.toLowerCase() == 'active' && order == null;
     _ensureReviewCheck(s, isSeller ? null : order);
     final showReview = !isSeller &&
         order != null &&
@@ -301,14 +304,17 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text(dzd(item.price), style: const TextStyle(color: C.coral, fontWeight: FontWeight.w800)),
+        Text(dzd(item.price), style: const TextStyle(color: C.coral, fontWeight: FontWeight.w800)),
                 ]),
               ),
               const Icon(Icons.chevron_right, color: C.muted),
             ]),
           ),
         ),
-        if (isSeller && order != null && !_isCompleted(order))
+        if (isSeller && order != null &&
+            (order.status.toLowerCase() == 'awaiting_handover' ||
+             order.status.toLowerCase() == 'confirmed' ||
+             order.status.toLowerCase() == 'awaiting cash handover'))
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: SizedBox(
@@ -340,7 +346,7 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
             child: Row(children: [
-              if (!isSeller)
+              if (canOffer)
                 IconButton(
                   tooltip: context.tr('make_offer'),
                   icon: const Icon(Icons.local_offer_outlined, color: C.coral),

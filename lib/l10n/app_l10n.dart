@@ -69,7 +69,11 @@ extension L10nX on BuildContext {
   String trStatus(String status) {
     if (status.toLowerCase() == 'bought') return tr('status_bought');
     if (status.toLowerCase() == 'completed') return tr('status_completed');
-    if (status.toLowerCase() == 'awaiting cash handover') return tr('status_awaiting');
+    if (status.toLowerCase() == 'awaiting cash handover' ||
+        status.toLowerCase() == 'awaiting_handover' ||
+        status.toLowerCase() == 'confirmed') {
+      return tr('status_awaiting');
+    }
     return trPrefixed('status', status);
   }
 
@@ -258,7 +262,7 @@ const _en = <String, String>{
   'token_copied': 'Token copied',
   'status_completed': 'Completed',
   'status_bought': 'Bought',
-  'status_awaiting': 'Awaiting cash handover',
+  'status_awaiting': 'Awaiting for cash handover',
   'cash_handover': 'Confirm cash handover',
   'cash_handover_confirm_title': 'Confirm handover?',
   'cash_handover_confirm_body': 'Confirm that the buyer received the item and paid in cash.',
