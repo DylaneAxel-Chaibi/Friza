@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "684671502174",
+    "project_id": "friza-320dc",
+    "storage_bucket": "friza-320dc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:684671502174:android:469b2c5c11eebbc7f871cf",
+        "android_client_info": {
+          "package_name": "com.example.friza"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrbvtnhOCEGJx8LtLBDjDvgTVoCrcXZLg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

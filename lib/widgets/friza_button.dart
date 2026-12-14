@@ -24,7 +24,7 @@ class FrizaButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.red,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.red.withOpacity(0.45),
+          disabledBackgroundColor: AppColors.red.withValues(alpha: 0.45),
           disabledForegroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 
 class FrizaTextField extends StatefulWidget {
@@ -49,14 +50,22 @@ class _FrizaTextFieldState extends State<FrizaTextField> {
           obscureText: widget.isPassword && _obscure,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
-          validator: widget.validator,
+          validator: widget.validator == null
+              ? null
+              : (value) {
+                  final key = widget.validator!(value);
+                  return key == null ? null : context.tr(key);
+                },
           autofillHints: widget.autofillHints,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: const TextStyle(color: AppColors.muted, fontSize: 13),
+            hintStyle: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 13,
+            ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             isDense: true,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -68,15 +77,15 @@ class _FrizaTextFieldState extends State<FrizaTextField> {
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
                       size: 18,
-                      color: AppColors.ink,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   )
                 : null,
-            enabledBorder: _border(AppColors.fieldBorder),
-            focusedBorder: _border(AppColors.red, 1.4),
+            enabledBorder: _border(Theme.of(context).colorScheme.outline),
+            focusedBorder: _border(Theme.of(context).colorScheme.primary, 1.4),
             errorBorder: _border(AppColors.red),
-            focusedErrorBorder: _border(AppColors.red, 1.4),
+            focusedErrorBorder: _border(Theme.of(context).colorScheme.error, 1.4),
             errorStyle: const TextStyle(fontSize: 10.5, color: AppColors.red),
           ),
         ),

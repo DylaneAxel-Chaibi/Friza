@@ -1,211 +1,178 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import '../data/mock_data.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../cubits/auth_cubit.dart';
+import '../cubits/listings_cubit.dart';
+import '../cubits/locale_cubit.dart';
+import '../l10n/app_l10n.dart';
 import '../models/models.dart';
 
-class AppState extends ChangeNotifier {
-  AppState() {
-    items = MockData.items();
-    conversations = MockData.conversations(items);
-    notifications = MockData.notifications();
-    orders = MockData.orders();
+/// Facade over the three Cubits with the same API the screens already use.
+class AppState {
+  AppState(this._a, this._l, this._loc);
+  final AuthCubit _a;
+  final ListingsCubit _l;
+  final LocaleCubit _loc;
+
+  // auth / profile
+  bool get loggedIn => _a.state.loggedIn;
+  bool get guest => _a.state.guest;
+  bool get online => _a.state.online;
+  UserProfile get user => _a.state.user;
+  String get userName => user.name;
+  String get bio => user.bio;
+  String get sellerId => _a.sellerId;
+
+  Future<String?> authenticate({required String email, required String password, String name = '', bool signUp = false}) =>
+      _a.authenticate(email: email, password: password, name: name, signUp: signUp);
+
+  void logIn() => _a.logIn();
+  void continueAsGuest() => _a.continueAsGuest();
+  void restoreSession() => _a.restoreSession();
+  Future<void> logOut() async {
+    _l.tab = 0;
+    await _a.logOut();
   }
 
-  late List<Item> items;
-  late List<Conversation> conversations;
-  late List<AppNotification> notifications;
-  late List<Order> orders;
-  final Set<String> favorites = {};
-  final Map<String, List<Comment>> _comments = {};
-  int _replyCount = 0;
-
-  bool loggedIn = false;
-  bool guest = false;
-  int tab = 0;
-
-  UserProfile user = const UserProfile(
-  id: 'me',
-  name: 'Sara M.',
-  username: '@sara.m',
-  bio: 'Secondhand fashion lover in Algiers ✨',
-  wilaya: '16 - Alger (Sidi Abdellah)',
-);
-
-// Read-only shims so existing code (comments, sell screen) keeps working.
-String get userName => user.name;
-String get bio => user.bio;
-
-void updateProfile({
-  String? name,
-  String? username,
-  String? bio,
-  String? wilaya,
-  String? phone,
-  String? avatarPath,
-  bool removeAvatar = false,
-}) {
-  user = user.copyWith(
-    name: name,
-    username: username,
-    bio: bio,
-    wilaya: wilaya,
-    phone: phone,
-    avatarPath: avatarPath,
-    removeAvatar: removeAvatar,
-  );
-  // Keep every listing owned by the user in sync (cards, detail, chat banner).
-  for (final i in items) {
-    if (i.mine) {
-      i.seller = user.name;
-      i.sellerAvatar = user.avatarPath;
-    }
-  }
-  notifyListeners();
-}
-  int followers = 214;
-  int following = 98;
-
-  // Feed filters
-  String query = '';
-  String? category;
-  String? subcategory;
-  Set<String> sizes = {};
-  Set<String> conditions = {};
-  String? location;
-  String sort = 'Newest';
-
-  void update(VoidCallback fn) {
-    fn();
-    notifyListeners();
-  }
-
-  // ---- auth ----
-  void logIn() => update(() {
-        loggedIn = true;
-        guest = false;
-      });
-  void continueAsGuest() => update(() => guest = true);
-  void logOut() => update(() {
-        loggedIn = false;
-        guest = false;
-        tab = 0;
-      });
-
-  // ---- feed ----
-  int get activeFilters =>
-      (category != null ? 1 : 0) +
-      (sizes.isNotEmpty ? 1 : 0) +
-      (conditions.isNotEmpty ? 1 : 0) +
-      (location != null ? 1 : 0) +
-      (sort != 'Newest' ? 1 : 0);
-
-  List<Item> get feed {
-    final q = query.trim().toLowerCase();
-    final list = items.where((i) {
-      if (i.sold) return false;
-      if (q.isNotEmpty &&
-          !(i.title.toLowerCase().contains(q) ||
-              i.brand.toLowerCase().contains(q) ||
-              i.description.toLowerCase().contains(q))) {
-        return false;
-      }
-      if (category != null && i.category != category) return false;
-      if (subcategory != null && i.subcategory != subcategory) return false;
-      if (sizes.isNotEmpty && !sizes.contains(i.size)) return false;
-      if (conditions.isNotEmpty && !conditions.contains(i.condition)) return false;
-      if (location != null && i.location != location) return false;
-      return true;
-    }).toList();
-    if (sort == 'Price: Low to High') list.sort((a, b) => a.price.compareTo(b.price));
-    return list;
-  }
-
-  List<Item> get myItems => items.where((i) => i.mine).toList();
-  List<Item> get favoriteItems => items.where((i) => favorites.contains(i.id)).toList();
-
-  void addItem(Item item) {
-    items.insert(0, item);
-    tab = 0;
-    notifyListeners();
-  }
-
-  void toggleFavorite(Item item) {
-    if (favorites.remove(item.id)) {
-      item.likes--;
-    } else {
-      favorites.add(item.id);
-      item.likes++;
-    }
-    notifyListeners();
-  }
-
-  // ---- comments ----
-  List<Comment> commentsFor(Item i) => _comments.putIfAbsent(
-        i.id,
-        () => const [Comment('Yasmine', 'Is this still available?'), Comment('Nadia', 'Love this! Great price.')]
-            .take(i.comments > 1 ? 2 : i.comments)
-            .toList(),
+  Future<void> updateProfile({
+    String? name,
+    String? username,
+    String? bio,
+    String? wilaya,
+    String? phone,
+    String? avatarPath,
+    Uint8List? avatarBytes,
+    bool removeAvatar = false,
+  }) =>
+      _a.updateProfile(
+        name: name,
+        username: username,
+        bio: bio,
+        wilaya: wilaya,
+        phone: phone,
+        avatarPath: avatarPath,
+        avatarBytes: avatarBytes,
+        removeAvatar: removeAvatar,
       );
 
-  void addComment(Item i, String text) {
-    commentsFor(i).add(Comment(userName, text));
-    i.comments++;
-    notifyListeners();
+  // locale
+  Locale get locale => _loc.state;
+  AppL10n get l10n => AppL10n(_loc.state.languageCode);
+  void setLocale(String code) => _loc.set(code);
+
+  // ephemeral UI state (kept as settable fields so `s.update(() => s.category = x)` still works)
+  void update(VoidCallback fn) {
+    fn();
+    _l.touch();
   }
 
-  // ---- inbox ----
-  int get unreadCount =>
-      conversations.fold<int>(0, (a, c) => a + c.unread) + notifications.where((n) => !n.read).length;
+  int get tab => _l.tab;
+  set tab(int v) => _l.tab = v;
+  String get query => _l.query;
+  set query(String v) => _l.query = v;
+  String? get category => _l.category;
+  set category(String? v) => _l.category = v;
+  String? get subcategory => _l.subcategory;
+  set subcategory(String? v) => _l.subcategory = v;
+  Set<String> get sizes => _l.sizes;
+  set sizes(Set<String> v) => _l.sizes = v;
+  Set<String> get conditions => _l.conditions;
+  set conditions(Set<String> v) => _l.conditions = v;
+  String? get location => _l.location;
+  set location(String? v) => _l.location = v;
+  String get sort => _l.sort;
+  set sort(String v) => _l.sort = v;
 
-  Conversation openConversation(Item item) {
-    for (final c in conversations) {
-      if (c.item.id == item.id) return c;
-    }
-    final c = Conversation(id: 'c${DateTime.now().microsecondsSinceEpoch}', other: item.seller, item: item, messages: []);
-    conversations.insert(0, c);
-    return c;
-  }
+  // data
+  List<Item> get items => _l.state.items;
+  List<Conversation> get conversations => _l.state.conversations;
+  List<AppNotification> get notifications => _l.state.notifications;
+  List<Order> get orders => _l.state.orders;
+  Set<String> get favorites => _l.state.favorites;
+  bool isLiked(String listingId) => _l.isLiked(listingId);
+  List<Item> get feed => _l.feed;
+  List<Item> bySeller(String? sellerId, String name) => _l.bySeller(sellerId, name);
+  SellerStats sellerStats(String? sellerId, String name) => _l.statsForSeller(sellerId, name);
+  Future<bool> loadSeller(String? sellerId) => _l.loadSeller(sellerId);
+  List<Item> get myItems => _l.myItems;
+  List<Item> get favoriteItems => _l.favoriteItems;
+  Set<String> get following => _l.following;
+  bool isFollowing(String? sellerId) => _l.isFollowing(sellerId);
+  int followersFor(String? sellerId) => _l.followersFor(sellerId);
+  int followingFor(String? userId) => _l.followingFor(userId);
+  Future<bool> toggleFollow(String? sellerId) => _l.toggleFollow(sellerId);
+  Future<void> loadFollowerCount(String? sellerId) =>
+      _l.loadFollowerCount(sellerId);
+  Future<void> loadFollowingCount(String? userId) =>
+      _l.loadFollowingCount(userId);
+  int get activeFilters => _l.activeFilters;
+  int get unreadCount => _l.unreadCount;
+  int get unreadNotificationsCount => _l.unreadNotificationsCount;
 
-  void markRead(Conversation c) {
-    c.unread = 0;
-    notifyListeners();
-  }
+  Future<bool> syncRemote() => _l.syncRemote();
+  Future<void> refreshMessages() => _l.refreshMessages();
+  Future<void> refreshOrders() => _l.refreshOrders();
+  Future<void> refreshNotifications() => _l.refreshNotifications();
+  void replaceNotificationsFromRows(
+    List<Map<String, dynamic>> rows, {
+    required String? userId,
+  }) =>
+      _l.replaceNotificationsFromRows(rows, userId: userId);
+  void clearNotificationState() => _l.clearNotificationState();
+  Future<void> clearLocalCache() => _l.clearLocalCache();
+  Future<String?> addItem(Item item) => _l.addItem(item);
+  Future<bool> deleteListing(Item item) => _l.deleteListing(item);
+  void toggleFavorite(Item item) => _l.toggleFavorite(item);
+  List<Comment> commentsFor(Item i) => _l.commentsFor(i);
+  Future<List<Comment>> loadComments(Item i) => _l.loadComments(i);
+  Future<void> addComment(Item i, String text) => _l.addComment(i, text, userName);
+  Future<bool> deleteComment(Item item, Comment comment) => _l.deleteComment(item, comment);
+  Conversation openConversation(Item item) => _l.openConversation(item);
+  void markRead(Conversation c) => _l.markRead(c);
+  void markNotificationRead(AppNotification n) => _l.markNotificationRead(n);
+  Future<void> deleteNotification(AppNotification n) => _l.deleteNotification(n);
+  Future<void> clearNotifications() => _l.clearNotifications();
+  Future<void> sendMessage(Conversation c, String text, {int? offer}) => _l.sendMessage(c, text, offer: offer);
+  Future<void> placeOrder(Item item) => _l.placeOrder(item);
+  Future<void> sendOffer(Conversation c, int price) => _l.sendOffer(c, price);
+  Future<void> respondToOffer(Conversation c, ChatMessage message, String status) => _l.respondToOffer(c, message, status);
+  Future<void> confirmCashHandover(Order order, Conversation c) => _l.confirmCashHandover(order, c);
+  Future<List<Review>> fetchReviewsForSeller(String sellerId) => _l.fetchReviewsForSeller(sellerId);
+  Future<bool> hasReviewedOrder(String orderId) => _l.hasReviewedOrder(orderId);
+  Future<Review> submitReview({required Order order, required int rating, required String comment}) =>
+      _l.submitReview(order: order, rating: rating, comment: comment);
+}
 
-  void markNotificationRead(AppNotification n) {
-    n.read = true;
-    notifyListeners();
-  }
+/// Place below MultiBlocProvider. Any Cubit emission rebuilds widgets that called AppScope.of(context).
+class AppScope extends StatelessWidget {
+  const AppScope({super.key, required this.child});
+  final Widget child;
 
-  void sendMessage(Conversation c, String text, {int? offer}) {
-    c.messages.add(ChatMessage(text: text, fromMe: true, time: DateTime.now(), offer: offer));
-    conversations.remove(c);
-    conversations.insert(0, c);
-    notifyListeners();
-    _autoReply(c, offer != null);
-  }
+  static AppState of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Scope>()!.state;
 
-  void _autoReply(Conversation c, bool wasOffer) {
-    Future.delayed(const Duration(milliseconds: 1400), () {
-      const texts = ['Thanks for your message! 😊', 'Yes, it is still available.', 'I can meet this weekend, does that work?'];
-      final n = _replyCount++;
-      final reply = wasOffer
-          ? (n.isEven ? "Deal! Let's meet in ${c.item.location} for the handover 🤝" : 'Thanks for the offer, could you meet me in the middle?')
-          : texts[n % texts.length];
-      c.messages.add(ChatMessage(text: reply, fromMe: false, time: DateTime.now()));
-      notifyListeners();
-    });
-  }
-
-  // ---- orders ----
-  void placeOrder(Item item) {
-    item.sold = true;
-    orders.insert(0, Order(item: item, date: DateTime.now()));
-    notifyListeners();
+  @override
+  Widget build(BuildContext context) {
+    final facade = AppState(context.read<AuthCubit>(), context.read<ListingsCubit>(), context.read<LocaleCubit>());
+    return BlocBuilder<AuthCubit, AuthState>(
+      builder: (_, a) => BlocBuilder<ListingsCubit, ListingsState>(
+        builder: (_, l) => BlocBuilder<LocaleCubit, Locale>(
+          builder: (_, loc) => _Scope(state: facade, auth: a, listings: l, locale: loc, child: child),
+        ),
+      ),
+    );
   }
 }
 
-class AppScope extends InheritedNotifier<AppState> {
-  const AppScope({super.key, required AppState state, required super.child}) : super(notifier: state);
+class _Scope extends InheritedWidget {
+  const _Scope({required this.state, required this.auth, required this.listings, required this.locale, required super.child});
+  final AppState state;
+  final AuthState auth;
+  final ListingsState listings;
+  final Locale locale;
 
-  static AppState of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+  @override
+  bool updateShouldNotify(_Scope old) =>
+      !identical(auth, old.auth) || !identical(listings, old.listings) || locale != old.locale;
 }

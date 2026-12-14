@@ -1,36 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../app_routes.dart';
+import '../cubits/locale_cubit.dart';
+import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 
-/// "English v" dropdown.
-class LanguageSelector extends StatefulWidget {
+/// Four-language selector used by the legacy auth scaffold.
+class LanguageSelector extends StatelessWidget {
   const LanguageSelector({super.key, this.onChanged});
   final ValueChanged<String>? onChanged;
 
   @override
-  State<LanguageSelector> createState() => _LanguageSelectorState();
-}
-
-class _LanguageSelectorState extends State<LanguageSelector> {
-  static const _langs = {'en': 'English', 'fr': 'Français', 'ar': 'العربية'};
-  String _code = 'en';
-
-  @override
   Widget build(BuildContext context) {
+    final cubit = context.watch<LocaleCubit>();
+    final code = cubit.state.languageCode;
     return PopupMenuButton<String>(
       onSelected: (c) {
-        setState(() => _code = c);
-        widget.onChanged?.call(c);
+        cubit.set(c);
+        onChanged?.call(c);
       },
       itemBuilder: (_) => [
-        for (final e in _langs.entries)
-          PopupMenuItem(value: e.key, child: Text(e.value)),
+        for (final c in LocaleCubit.supported)
+          PopupMenuItem(value: c, child: Text(context.tr('lang_$c'))),
       ],
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(_langs[_code]!,
+          Text(context.tr('lang_$code'),
               style: const TextStyle(
                   color: AppColors.red, fontSize: 12, fontWeight: FontWeight.w700)),
           const Icon(Icons.keyboard_arrow_down, color: AppColors.red, size: 18),
@@ -57,7 +53,11 @@ class AuthTitle extends StatelessWidget {
         if (subtitle != null) ...[
           const SizedBox(height: 6),
           Text(subtitle!,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.4)),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.4,
+            )),
         ],
       ],
     );
@@ -99,13 +99,16 @@ class SocialAuthRow extends StatelessWidget {
     return Column(
       children: [
         Text(dividerText,
-            style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            style: TextStyle(
+              fontSize: 10.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            )),
         const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(child: _SocialButton('Google', onGoogle)),
+            Expanded(child: _SocialButton(context.tr('google'), onGoogle)),
             const SizedBox(width: 12),
-            Expanded(child: _SocialButton('Apple', onApple)),
+            Expanded(child: _SocialButton(context.tr('apple'), onApple)),
           ],
         ),
       ],
@@ -125,9 +128,9 @@ class _SocialButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed ?? () {},
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.ink,
-          side: const BorderSide(color: AppColors.fieldBorder),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          side: BorderSide(color: Theme.of(context).colorScheme.outline),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
         ),
@@ -191,10 +194,10 @@ class AuthScaffold extends StatelessWidget {
             if (showSkip)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: RedLink('Skip',
+                child: RedLink(context.tr('skip'),
                     size: 12,
-                    onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                        context, AppRoutes.home, (_) => false)),
+                    onPressed: () => Navigator.of(context)
+                        .popUntil((route) => route.isFirst)),
               ),
           ],
         ),

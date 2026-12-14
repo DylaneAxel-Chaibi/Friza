@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_routes.dart';
+import '../l10n/app_l10n.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/auth_widgets.dart';
@@ -34,11 +36,27 @@ class _SignupScreenState extends State<SignupScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
-    // TODO: Supabase.instance.client.auth.signUp(email:..., password:...)
-    await Future.delayed(const Duration(milliseconds: 600));
+    final email = _email.text.trim();
+    final err = await AppScope.of(context).authenticate(
+      email: email,
+      password: _password.text,
+      name: _name.text.trim(),
+      signUp: true,
+    );
     if (!mounted) return;
     setState(() => _loading = false);
-    Navigator.pushNamed(context, AppRoutes.verifyEmail, arguments: _email.text.trim());
+    if (err == 'confirm_email') {
+      Navigator.pushReplacementNamed(context, AppRoutes.verifyEmail,
+          arguments: email);
+      return;
+    }
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.tr(err))));
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -51,21 +69,21 @@ class _SignupScreenState extends State<SignupScreen> {
           children: [
             const FrizaLogo(size: 26),
             const SizedBox(height: 22),
-            const AuthTitle(
-              title: 'waiting for you',
-              subtitle: 'A fresh wardrobe. A lighter footprint.',
+            AuthTitle(
+              title: context.tr('signup_title'),
+              subtitle: context.tr('signup_sub'),
             ),
             const SizedBox(height: 20),
             FrizaTextField(
-              label: 'Full name',
+              label: context.tr('full_name'),
               controller: _name,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.name],
-              validator: (v) => Validators.required(v, 'Full name'),
+              validator: Validators.required,
             ),
             const SizedBox(height: 14),
             FrizaTextField(
-              label: 'Email address',
+              label: context.tr('email_address'),
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -74,7 +92,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             const SizedBox(height: 14),
             FrizaTextField(
-              label: 'Password',
+              label: context.tr('password'),
               controller: _password,
               isPassword: true,
               textInputAction: TextInputAction.done,
@@ -82,8 +100,11 @@ class _SignupScreenState extends State<SignupScreen> {
               validator: Validators.password,
             ),
             const SizedBox(height: 6),
-            const Text('Use 8+ characters, with a letter and a number.',
-                style: TextStyle(fontSize: 9.5, color: AppColors.muted)),
+            Text(context.tr('password_rules'),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                )),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -100,35 +121,38 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    "I agree to Friza's Terms of Service and Privacy Policy.",
-                    style: TextStyle(fontSize: 9.5),
+                    context.tr('agree_terms'),
+                    style: const TextStyle(fontSize: 9.5),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             FrizaButton(
-              label: 'Create my account',
+              label: context.tr('create_my_account'),
               onPressed: _agreed ? _submit : null,
               loading: _loading,
             ),
             const SizedBox(height: 16),
-            const Center(child: SocialAuthRow(dividerText: 'or join with')),
+            Center(child: SocialAuthRow(dividerText: context.tr('or_join'))),
             const SizedBox(height: 14),
             Center(
               child: TextButton(
                 onPressed: () =>
                     Navigator.pushReplacementNamed(context, AppRoutes.login),
-                child: const Text.rich(
+                child: Text.rich(
                   TextSpan(
-                    style: TextStyle(fontSize: 11, color: AppColors.ink),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                     children: [
-                      TextSpan(text: 'Already part of Friza? '),
+                      TextSpan(text: context.tr('already_member')),
                       TextSpan(
-                          text: 'Log in',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
+                          text: context.tr('login'),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_routes.dart';
-import '../theme/app_theme.dart';
+import '../l10n/app_l10n.dart';
+import '../state/app_state.dart';
 import '../utils/validators.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/friza_button.dart';
@@ -31,11 +32,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
-    // TODO: Supabase.instance.client.auth.signInWithPassword(...)
-    await Future.delayed(const Duration(milliseconds: 600));
+    final err = await AppScope.of(context).authenticate(
+      email: _email.text.trim(),
+      password: _password.text,
+    );
     if (!mounted) return;
     setState(() => _loading = false);
-    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home, (_) => false);
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.tr(err))));
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -48,13 +57,13 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             const FrizaLogo(size: 26),
             const SizedBox(height: 22),
-            const AuthTitle(
-              title: 'Hey, welcome back.',
-              subtitle: 'Your favourites are waiting for you.',
+            AuthTitle(
+              title: context.tr('login_title'),
+              subtitle: context.tr('login_sub'),
             ),
             const SizedBox(height: 22),
             FrizaTextField(
-              label: 'Email address',
+              label: context.tr('email_address'),
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -63,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 16),
             FrizaTextField(
-              label: 'Password',
+              label: context.tr('password'),
               controller: _password,
               isPassword: true,
               textInputAction: TextInputAction.done,
@@ -72,27 +81,30 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             Align(
               alignment: Alignment.centerRight,
-              child: RedLink('Forgot password?',
+              child: RedLink(context.tr('forgot_password'),
                   onPressed: () =>
                       Navigator.pushNamed(context, AppRoutes.passwordRecovery)),
             ),
             const SizedBox(height: 8),
-            FrizaButton(label: 'Log in', onPressed: _submit, loading: _loading),
+            FrizaButton(label: context.tr('login'), onPressed: _submit, loading: _loading),
             const SizedBox(height: 18),
-            const Center(child: SocialAuthRow(dividerText: 'or continue with')),
+            Center(child: SocialAuthRow(dividerText: context.tr('or_continue'))),
             const SizedBox(height: 18),
             Center(
               child: TextButton(
                 onPressed: () =>
                     Navigator.pushReplacementNamed(context, AppRoutes.signup),
-                child: const Text.rich(
+                child: Text.rich(
                   TextSpan(
-                    style: TextStyle(fontSize: 11, color: AppColors.ink),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                     children: [
-                      TextSpan(text: 'New to Friza? '),
+                      TextSpan(text: context.tr('new_to_friza')),
                       TextSpan(
-                          text: 'Create an account',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
+                          text: context.tr('create_an_account'),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),

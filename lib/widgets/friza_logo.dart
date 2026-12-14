@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_theme.dart';
 
@@ -19,26 +18,38 @@ class FrizaLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Uses platform fonts so the wordmark renders offline; the previous
+    // `google_fonts` import was not declared in pubspec.yaml.
     final style = serif
-        ? GoogleFonts.dmSerifDisplay(fontSize: size, color: color, height: 1)
-        : GoogleFonts.plusJakartaSans(
+        ? TextStyle(
+            fontFamily: 'serif',
+            fontSize: size,
+            color: color,
+            height: 1,
+          )
+        : TextStyle(
             fontSize: size,
             color: color,
             fontWeight: FontWeight.w800,
             letterSpacing: -1,
             height: 1,
           );
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Text('friza', style: style),
-        // small leaf over the "i"
-        Positioned(
-          left: size * (serif ? 0.5 : 0.62),
-          top: -size * 0.12,
-          child: Icon(Icons.eco, size: size * 0.28, color: AppColors.forest),
-        ),
-      ],
+    // Keep the wordmark LTR even inside an RTL (Arabic) page so bidi layout
+    // can never mirror it into "zaifr".
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Text('friza', style: style),
+          // small leaf over the "i"
+          Positioned(
+            left: size * (serif ? 0.5 : 0.62),
+            top: -size * 0.12,
+            child: Icon(Icons.eco, size: size * 0.28, color: AppColors.forest),
+          ),
+        ],
+      ),
     );
   }
 }

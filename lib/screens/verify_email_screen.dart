@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../app_routes.dart';
+import '../l10n/app_l10n.dart';
+import '../services/backend_service.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/friza_button.dart';
@@ -90,31 +92,33 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   Future<void> _verify() async {
     if (_code.length < _len) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter the 6-digit code')));
+          .showSnackBar(SnackBar(content: Text(context.tr('enter_code'))));
       return;
     }
     setState(() => _loading = true);
-    // TODO: Supabase.instance.client.auth.verifyOTP(type: OtpType.signup, email: widget.email, token: _code)
-    await Future.delayed(const Duration(milliseconds: 600));
+    final err = await BackendService.instance
+        .verifySignupOtp(widget.email, _code);
     if (!mounted) return;
     setState(() => _loading = false);
-    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home, (_) => false);
+    if (err != null && err != 'offline') {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    AppScope.of(context).restoreSession();
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   void _resend() {
-    // TODO: resend OTP via your backend
+    unawaited(BackendService.instance.resendSignupOtp(widget.email));
     _startTimer();
-  }
-
-  String get _timerLabel {
-    final s = _seconds.toString().padLeft(2, '0');
-    return 'Resend code in 00:$s';
   }
 
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Verify your email',
+      title: context.tr('verify_title'),
       showSkip: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,10 +136,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
           ),
           const SizedBox(height: 18),
           AuthTitle(
-            title: 'Check your inbox.',
-            subtitle:
-                'We sent a 6-digit code to ${widget.email.isEmpty ? 'your email' : widget.email}. '
-                'Enter it below to make it official.',
+            title: context.tr('check_inbox'),
+            subtitle: context.tr('check_inbox_sub', {
+              'email': widget.email.isEmpty ? context.tr('your_email') : widget.email,
+            }),
           ),
           const SizedBox(height: 22),
           Row(
@@ -147,17 +151,20 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
             ],
           ),
           const SizedBox(height: 22),
-          FrizaButton(label: 'Verify email', onPressed: _verify, loading: _loading),
+          FrizaButton(label: context.tr('verify_email'), onPressed: _verify, loading: _loading),
           const SizedBox(height: 16),
           Center(
             child: _seconds > 0
-                ? Text(_timerLabel,
-                    style: const TextStyle(fontSize: 10.5, color: AppColors.muted))
-                : RedLink('Resend code', onPressed: _resend),
+                ? Text(context.tr('resend_in', {'seconds': _seconds.toString().padLeft(2, '0')}),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ))
+                : RedLink(context.tr('resend_code'), onPressed: _resend),
           ),
           const SizedBox(height: 10),
           Center(
-            child: RedLink('Use a different email',
+            child: RedLink(context.tr('different_email'),
                 onPressed: () => Navigator.maybePop(context)),
           ),
         ],
@@ -191,7 +198,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
           onChanged: (v) => _onChanged(i, v),
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             contentPadding: EdgeInsets.zero,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),

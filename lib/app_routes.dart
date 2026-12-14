@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/login_screen.dart';
 import 'screens/password_recovery_screen.dart';
+import 'screens/shell.dart';
 import 'screens/signup_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/verify_email_screen.dart';
@@ -35,7 +36,7 @@ class AppRoutes {
         page = const PasswordRecoveryScreen();
         break;
       case home:
-        page = const _HomePlaceholder();
+        page = const Shell();
         break;
       case splash:
       default:
@@ -43,13 +44,4 @@ class AppRoutes {
     }
     return MaterialPageRoute(builder: (_) => page, settings: settings);
   }
-}
-
-/// Replace with your real home / feed screen.
-class _HomePlaceholder extends StatelessWidget {
-  const _HomePlaceholder();
-
-  @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: Text('Home')));
 }
